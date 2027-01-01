@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NIDS | Session report</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:0 4vw 32px;max-width:1350px;background:#091321;color:#ecf2f9;font:15px/1.5 "Segoe UI",sans-serif}header,.flex{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{padding:22px 0;border-bottom:1px solid #29394d}b{font-size:18px}small,footer,p,.hint{color:#a6b9d0}small{font-size:13px}.push{margin-left:auto}button,a{background:#19314a;color:white;text-decoration:none;border:none;font:600 14px "Segoe UI",sans-serif;padding:11px 16px;border-radius:8px;cursor:pointer}button{color:#092133;background:#68e4c8}h1{font-size:32px;margin:24px 0 4px;letter-spacing:-1px}p{margin:0 0 18px}h2{font-size:18px;margin:0}section,article{background:#111f32;border:1px solid #26394e;border-radius:13px;padding:19px 22px;margin-bottom:16px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}strong{display:block;font-size:30px}#mode,.badge{font:700 12px monospace;letter-spacing:1px;border:1px solid currentColor;padding:4px 8px;border-radius:5px}#mode,.LOW,#status{color:#68e4c8}.MEDIUM{color:#ffc866}.HIGH{color:#ff8798}#plot{display:flex;align-items:end;gap:3px;height:112px;background:repeating-linear-gradient(to top,#27394d 0 1px,transparent 1px 33%);margin:12px 0 4px}i{flex:1;background:#59d5bd;border-radius:3px 3px 0 0;print-color-adjust:exact}table{border-collapse:collapse;width:100%;text-align:left;font-size:14px;white-space:nowrap}th,td{padding:11px 7px;border-bottom:1px solid #29384b}th{font-size:12px;color:#abbfd4}td:nth-child(n+4){font-family:monospace}.wrap{overflow:auto}footer{font-size:13px}input{padding:8px;border:1px solid #364c65;background:transparent;border-radius:6px;color:inherit}
+@media(max-width:740px){.grid{grid-template-columns:1fr 1fr;gap:6px}article{padding:12px}strong{font-size:23px}header b{font-size:15px}}
+@media print{body,body *{background:white!important;color:black!important;font-size:10pt}a,button,input{display:none}.wrap{overflow:visible}th,td{white-space:normal;overflow-wrap:anywhere;padding:5px}table{table-layout:fixed}tr{break-inside:avoid}#plot i{background:#246676!important}.grid{grid-template-columns:repeat(4,1fr)}section,article{padding:9px}strong{font-size:16pt}}
+</style>
+<header><b>NIDS &nbsp; / &nbsp; Network monitor</b><span id="mode">…</span><a class="push" href="alerts.csv" download>Export all CSV</a><button onclick="window.print()">Print / Save PDF</button></header>
+<div class="flex"><h1>Connection attempts</h1><span class="push" id="status" role="status">Connecting…</span></div>
+<p id="start"></p>
+<div class="grid"><article><small>TCP SYN packets</small><strong id="total">0</strong></article><article><small>Session alerts</small><strong id="alerts">0</strong></article><article><small>Latest alert</small><strong id="level">—</strong></article><article><small>Groups evicted</small><strong id="evicted">0</strong></article></div>
+<section><div class="flex"><h2>Traffic volume</h2><small class="push" id="peak"></small></div><div id="plot"></div><div class="flex"><small>60 seconds</small><small class="push" id="end">Now</small></div></section>
+<section><div class="flex"><h2>Alert history</h2><small id="shown"></small><input class="push" id="filter" placeholder="Filter by IP address" aria-label="Filter by IP address"></div>
+<div class="wrap"><table><thead><tr><th>Time UTC</th><th>Level</th><th>Rule</th><th>Source</th><th>Destination</th><th>Port</th><th>Count</th></tr></thead><tbody id="rows"></tbody></table></div>
+<small>10-second window · Port spread counts distinct destination ports. Repeated SYN counts attempts to one port.</small></section>
+<footer>Review alerts before drawing conclusions. Retries and legitimate software can trigger these rules. No automatic blocking.<br>Reports include IP addresses. Turn off browser headers and footers to omit the private session URL.</footer>
+<script>
+const el=id=>document.getElementById(id);
+let data;
+function draw(){
+ let d=data;if(!d)return;
+ for(let k of ['mode','total','alerts','evicted','status'])el(k).textContent=d[k];
+ el('start').textContent=(d.mode==='DEMO'?'Simulated data only':'Passive capture')+'   /   Started '+d.started;
+ el('level').textContent=d.rows[0]?.level||'None';el('level').className=d.rows[0]?.level||'';
+ let top=Math.max(...d.series);el('peak').textContent='Peak '+top+' SYN/s';
+ el('end').textContent=d.status==='Demo complete'?'End of demo':'Now';
+ el('plot').replaceChildren(...d.series.map(n=>{let bar=document.createElement('i');bar.style.height=100*n/(top||1)+'%';bar.title=n+' SYN';return bar}));
+ let query=el('filter').value.trim().toLowerCase();
+ let rows=d.rows.filter(r=>r.source.includes(query)||r.destination.includes(query));
+ el('shown').textContent=rows.length+' of '+d.rows.length+' retained';
+ let tbody=el('rows');tbody.replaceChildren();
+ for(let r of rows){let tr=tbody.insertRow();for(let key of ['utc','level','rule','source','destination','port','value']){let td=tr.insertCell();td.textContent=r[key]??'—';if(key==='level')td.className=r.level}}
+ if(!rows.length){let cell=tbody.insertRow().insertCell();cell.colSpan=7;cell.textContent=query?'No matching IP address':'No alerts recorded'}
+}
+el('filter').oninput=draw;
+async function poll(){try{let r=await fetch('state');if(!r.ok)throw Error();data=await r.json();draw();if(data.status==='Demo complete')return}catch{el('status').textContent='Disconnected · last snapshot'}setTimeout(poll,1000)}poll()
+</script></html>
