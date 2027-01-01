@@ -2,20 +2,65 @@
 <style>
 *{box-sizing:border-box}body{margin:0 auto;padding:0 4vw 32px;max-width:1350px;background:#091321;color:#ecf2f9;font:15px/1.5 "Segoe UI",sans-serif}header,.flex{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{padding:22px 0;border-bottom:1px solid #29394d}b{font-size:18px}small,footer,p,.hint{color:#a6b9d0}small{font-size:13px}.push{margin-left:auto}button,a{background:#19314a;color:white;text-decoration:none;border:none;font:600 14px "Segoe UI",sans-serif;padding:11px 16px;border-radius:8px;cursor:pointer}button{color:#092133;background:#68e4c8}h1{font-size:32px;margin:24px 0 4px;letter-spacing:-1px}p{margin:0 0 18px}h2{font-size:18px;margin:0}section,article{background:#111f32;border:1px solid #26394e;border-radius:13px;padding:19px 22px;margin-bottom:16px}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}strong{display:block;font-size:30px}#mode,.badge{font:700 12px monospace;letter-spacing:1px;border:1px solid currentColor;padding:4px 8px;border-radius:5px}#mode,.LOW,#status{color:#68e4c8}.MEDIUM{color:#ffc866}.HIGH{color:#ff8798}#plot{display:flex;align-items:end;gap:3px;height:112px;background:repeating-linear-gradient(to top,#27394d 0 1px,transparent 1px 33%);margin:12px 0 4px}i{flex:1;background:#59d5bd;border-radius:3px 3px 0 0;print-color-adjust:exact}table{border-collapse:collapse;width:100%;text-align:left;font-size:14px;white-space:nowrap}th,td{padding:11px 7px;border-bottom:1px solid #29384b}th{font-size:12px;color:#abbfd4}td:nth-child(n+4){font-family:monospace}.wrap{overflow:auto}footer{font-size:13px}input{padding:8px;border:1px solid #364c65;background:transparent;border-radius:6px;color:inherit}
 @media(max-width:740px){.grid{grid-template-columns:1fr 1fr;gap:6px}article{padding:12px}strong{font-size:23px}header b{font-size:15px}}
-@media print{body,body *{background:white!important;color:black!important;font-size:10pt}a,button,input{display:none}.wrap{overflow:visible}th,td{white-space:normal;overflow-wrap:anywhere;padding:5px}table{table-layout:fixed}tr{break-inside:avoid}#plot i{background:#246676!important}.grid{grid-template-columns:repeat(4,1fr)}section,article{padding:9px}strong{font-size:16pt}}
+
+select,textarea{font:inherit;color:#eaf1fd;background:#0e1c2d;border:1px solid #364c65;border-radius:7px;padding:7px}
+.tools{display:flex;flex-wrap:wrap;gap:9px;margin:16px 0}
+button.secondary{background:#203853;color:#e9f5ff}
+button:hover{filter:brightness(1.15)}
+td button{padding:5px 12px}
+button:disabled{opacity:.5;cursor:auto}
+dialog{background:#111f32;color:#eaf1fd;max-width:min(450px,92vw);border:1px solid #354d6a;border-radius:15px;padding:26px}
+dialog::backdrop{background:#030916bb}
+textarea{display:block;width:100%;margin:6px 0 18px;resize:vertical}
+dialog p{margin:12px 0;overflow-wrap:anywhere}
+#notice{color:#ffc866}
+@media print{body>*{display:none!important}body:before{content:"Use Masked PDF from the dashboard to protect IP addresses."}}
 </style>
-<header><b>NIDS &nbsp; / &nbsp; Network monitor</b><span id="mode">…</span><a class="push" href="alerts.csv" download>Export all CSV</a><button onclick="window.print()">Print / Save PDF</button></header>
+<header><b>NIDS &nbsp; / &nbsp; Network monitor</b><small>v0.2.0</small><span id="mode">…</span>
+<button class="push secondary" id="csv" disabled>Masked CSV</button><button id="pdf" disabled>Masked PDF</button></header>
+<div id="notice" role="alert"></div>
 <div class="flex"><h1>Connection attempts</h1><span class="push" id="status" role="status">Connecting…</span></div>
 <p id="start"></p>
 <div class="grid"><article><small>TCP SYN packets</small><strong id="total">0</strong></article><article><small>Session alerts</small><strong id="alerts">0</strong></article><article><small>Latest alert</small><strong id="level">—</strong></article><article><small>Groups evicted</small><strong id="evicted">0</strong></article></div>
 <section><div class="flex"><h2>Traffic volume</h2><small class="push" id="peak"></small></div><div id="plot"></div><div class="flex"><small>60 seconds</small><small class="push" id="end">Now</small></div></section>
-<section><div class="flex"><h2>Alert history</h2><small id="shown"></small><input class="push" id="filter" placeholder="Filter by IP address" aria-label="Filter by IP address"></div>
-<div class="wrap"><table><thead><tr><th>Time UTC</th><th>Level</th><th>Rule</th><th>Source</th><th>Destination</th><th>Port</th><th>Count</th></tr></thead><tbody id="rows"></tbody></table></div>
+<section><div class="flex"><h2>Alert history</h2><small id="shown"></small>
+<label class="push"><input type="checkbox" id="reveal"> Show IPs on screen</label></div>
+<div class="tools">
+<select id="levelFilter" aria-label="Level"><option value="">All levels</option><option>HIGH</option><option>MEDIUM</option><option>LOW</option></select>
+<select id="ruleFilter" aria-label="Rule"><option value="">All rules</option><option>Port spread</option><option>Repeated SYN</option></select>
+<select id="reviewFilter" aria-label="Review"><option value="">All reviews</option><option>Open</option><option>Reviewing</option><option>Closed</option></select>
+<input id="filter" aria-label="Search visible addresses" placeholder="Search aliases">
+<button class="secondary" id="reset">Reset filters</button></div>
+<div class="wrap"><table><thead><tr><th>Time UTC</th><th>Level</th><th>Rule</th><th>Source</th><th>Destination</th><th>Port</th><th>Count</th><th>Review</th></tr></thead><tbody id="rows"></tbody></table></div>
 <small>10-second window · Port spread counts distinct destination ports. Repeated SYN counts attempts to one port.</small></section>
-<footer>Review alerts before drawing conclusions. Retries and legitimate software can trigger these rules. No automatic blocking.<br>Reports include IP addresses. Turn off browser headers and footers to omit the private session URL.</footer>
+
+<footer>Exports include matching rows only. Addresses are always masked and numbered per report. Notes stay in this tab until refresh.<br>
+Counts reflect traffic patterns. Retries and legitimate software may trigger alerts. No automatic blocking.</footer>
+<dialog id="detail">
+<h2 id="heading"></h2><p id="evidence"></p><p id="advice"></p>
+<label>Review status <select id="review"><option>Open</option><option>Reviewing</option><option>Closed</option></select></label>
+<p></p><label>Private note · this tab only<textarea id="note" maxlength="500" rows="4" placeholder="Record your observations"></textarea></label>
+<div class="flex"><button class="secondary" id="cancel">Cancel</button><button class="push" id="save">Save review</button></div>
+</dialog>
 <script>
 const el=id=>document.getElementById(id);
-let data;
+const aliases=new Map();let sequence=0;
+let data,selected,visible=[],reviews=new Map();
+const statusOf=r=>reviews.get(r.id)?.status||'Open';
+function openAlert(r){
+ selected=r.id;
+ el('heading').textContent='#'+r.id+'  /  '+r.rule;
+ el('evidence').textContent=r.level+' · '+r.utc+' UTC · '+r.value+(r.port?' attempts to port '+r.port:' distinct ports')+' in 10 seconds';
+ el('advice').textContent=r.port?'Compare the timing with application retries and connection failures. Check endpoint logs before escalating.':'Check approved scanners and scheduled discovery jobs. Consider MITRE ATT&CK T1046 only if other evidence supports it.';
+ el('note').value=reviews.get(r.id)?.note||'';
+ el('review').value=statusOf(r);
+ el('detail').showModal();
+}
+el('cancel').onclick=()=>el('detail').close();
+el('save').onclick=()=>{
+ reviews.set(selected,{status:el('review').value,note:el('note').value});
+ el('detail').close(); draw();
+};
 function draw(){
  let d=data;if(!d)return;
  for(let k of ['mode','total','alerts','evicted','status'])el(k).textContent=d[k];
@@ -24,13 +69,44 @@ function draw(){
  let top=Math.max(...d.series);el('peak').textContent='Peak '+top+' SYN/s';
  el('end').textContent=d.status==='Demo complete'?'End of demo':'Now';
  el('plot').replaceChildren(...d.series.map(n=>{let bar=document.createElement('i');bar.style.height=100*n/(top||1)+'%';bar.title=n+' SYN';return bar}));
+ const active=new Set(d.rows.flatMap(r=>[r.source,r.destination]));
+ for(let ip of aliases.keys())if(!active.has(ip))aliases.delete(ip);
+ const ids=new Set(d.rows.map(r=>r.id));
+ for(let id of reviews.keys())if(!ids.has(id))reviews.delete(id);
+ function addr(ip){
+  if(el('reveal').checked)return ip;
+  if(!aliases.has(ip))aliases.set(ip,(ip.includes(':')?'v6-':'v4-')+String(++sequence).padStart(3,'0'));
+  return aliases.get(ip);
+ }
  let query=el('filter').value.trim().toLowerCase();
- let rows=d.rows.filter(r=>r.source.includes(query)||r.destination.includes(query));
- el('shown').textContent=rows.length+' of '+d.rows.length+' retained';
+ const match=(key,value)=>!el(key).value||el(key).value===value;
+ visible=d.rows.map(r=>({...r,source:addr(r.source),destination:addr(r.destination)})).filter(r=>
+  match('levelFilter',r.level)&&match('ruleFilter',r.rule)&&match('reviewFilter',statusOf(r))&&
+  (r.source.includes(query)||r.destination.includes(query)));
+ el('shown').textContent=visible.length+' of '+d.rows.length+' retained';
+ for(let key of ['csv','pdf'])el(key).disabled=!visible.length;
  let tbody=el('rows');tbody.replaceChildren();
- for(let r of rows){let tr=tbody.insertRow();for(let key of ['utc','level','rule','source','destination','port','value']){let td=tr.insertCell();td.textContent=r[key]??'—';if(key==='level')td.className=r.level}}
- if(!rows.length){let cell=tbody.insertRow().insertCell();cell.colSpan=7;cell.textContent=query?'No matching IP address':'No alerts recorded'}
+ for(let r of visible){
+  let tr=tbody.insertRow();
+  for(let key of ['utc','level','rule','source','destination','port','value']){
+   let td=tr.insertCell();td.textContent=r[key]??'—';if(key==='level')td.className=r.level
+  }
+  const btn=document.createElement('button');btn.className='secondary';btn.textContent=statusOf(r);
+  btn.onclick=()=>openAlert(r);tr.insertCell().append(btn);
+ }
+ if(!visible.length){let cell=tbody.insertRow().insertCell();cell.colSpan=8;cell.textContent=d.rows.length?'No matching alerts':'No alerts recorded'}
 }
-el('filter').oninput=draw;
+for(const key of ['levelFilter','ruleFilter','reviewFilter','filter'])el(key).oninput=draw;
+el('reveal').onchange=()=>{el('filter').value='';el('filter').placeholder=el('reveal').checked?'Search IPs':'Search aliases';draw()};
+el('reset').onclick=()=>{for(const key of ['levelFilter','ruleFilter','reviewFilter','filter'])el(key).value='';draw()};
+for(const fmt of ['csv','pdf'])el(fmt).onclick=async()=>{
+ try{
+  el('notice').textContent='';
+  let r=await fetch('report.'+fmt,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(visible.map(row=>[row.id,statusOf(row)]))});
+  if(!r.ok)throw Error();
+  const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='NIDS-masked.'+fmt;
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+ }catch{el('notice').textContent='Export failed. Check the session and retry with current alerts.'}
+};
 async function poll(){try{let r=await fetch('state');if(!r.ok)throw Error();data=await r.json();draw();if(data.status==='Demo complete')return}catch{el('status').textContent='Disconnected · last snapshot'}setTimeout(poll,1000)}poll()
 </script></html>

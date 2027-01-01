@@ -1,10 +1,10 @@
-# Network Intrusion Detection System · v0.1
+# Network Intrusion Detection System · v0.2.0
 
 A passive network monitoring lab for Windows and Python 3.12. The default demo uses documentation IP addresses and generates events in memory. It sends no probe packets. No extra packages, drivers or administrator rights are needed for the demo.
 
 ## Start
 
-Extract the ZIP, open Start-Windows.cmd and press 1. Leave the terminal open. If necessary copy its private loopback URL into a browser. The demo takes about 9 seconds. Expect 73 synthetic TCP SYN packets, six alert transitions and a latest HIGH alert. Filter on 192.0.2.23 to see three port spread alerts. Use Ctrl+C in the terminal to stop the session. Option 2 runs tests, with the Scapy test skipped when unavailable.
+Extract the ZIP, open Start-Windows.cmd and press 1. Leave the terminal open. If necessary copy its private loopback URL into a browser. The demo takes about 9 seconds. Expect 73 synthetic TCP SYN packets, six alert transitions and a latest HIGH alert. Filter on Port spread to see three port spread alerts. Use Ctrl+C in the terminal to stop the session. Option 2 runs tests, with the Scapy test skipped when unavailable.
 
 ## Investigate
 
@@ -30,16 +30,18 @@ Option 3 uses that same environment. Select the permitted adapter and confirm YE
 
 The sensor examines direct TCP over IPv4 or IPv6, ignoring payloads, UDP and complex encapsulation. Packet loss, capture restarts, slow activity and restricted network visibility can hide events. The live capture filter restarts every five seconds. Up to 2,048 active group records are kept. Eviction removes tracking history. The thresholds are educational examples. Confirm adapter permissions and capture behavior on each host.
 
-The dashboard binds to 127.0.0.1. Keep the session URL private. SQLite stores up to 500 alert transitions in memory only. The CSV includes all retained alerts. Print / Save PDF uses the filtered view. Disable print headers and footers and redact private addresses before sharing. Export before stopping. The demo chart freezes at the final event.
+The dashboard binds to 127.0.0.1. Keep the session URL private. SQLite stores up to 500 alert transitions in memory only. Export before stopping. The demo chart freezes at the final event.
 
-## Validation and sample evidence
+## Review and export
 
-[Demo dashboard PDF](docs/demo-report.pdf) · [Demo alerts CSV](docs/demo-alerts.csv)
+Use the severity, rule, review and address filters together. Click Open on a row to review the evidence, change the status or add a private note. Reviews live in this browser tab until refresh or row eviction. Save review updates the local view only. The status appears in reports, but notes do not.
 
-These two samples come from the same synthetic session. To reproduce the results, run the demo to completion. Expect three severity transitions per rule. Compare timestamps and counts within the same session, since timestamps change on each run.
+Masked CSV and Masked PDF export only the matching rows. IP addresses are replaced by IPv4 or IPv6 aliases in both files even if Show IPs on screen is enabled. Aliases are assigned independently per report. Use alert ID and session start to correlate records. The PDF is an alert table rather than a screenshot. The private URL and search field are excluded. Timing and port information remain visible. Check before sharing.
 
-In a separate Windows test on 1 January 2027, all 13 unit tests passed with Scapy 2.8.0 and Npcap running. The live report recorded 108 TCP SYN packets and two LOW repeated SYN alerts, one IPv4 and one IPv6. Each crossed the 12-packet threshold for port 443. Both alert records matched the CSV export. This checks the reporting workflow. It does not measure attack detection accuracy.
+The local state endpoint supplies real IPs to the browser. Display masking is a presentation feature. Never share the session URL.
 
-Run tests with the virtual environment interpreter. The launcher test shortcut uses the system Python and can skip Scapy even after installation in the virtual environment.
+## Validation
 
-    .\.venv\Scripts\python.exe -B -m unittest -v
+[Demo report](docs/demo-report.pdf) and [demo CSV](docs/demo-alerts.csv) contain synthetic traffic. Run option 2 for 20 tests. The launcher prefers the local .venv for tests, falling back to the system interpreter. One optional packet test skips when Scapy is absent.
+
+The previous v0.1 Windows lab recorded 108 TCP SYN packets and two LOW alerts. Recheck live capture locally after upgrading. No malware or active probing is needed.
