@@ -1,16 +1,10 @@
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-import csv, io, json, secrets, threading, webbrowser, argparse
+import json, secrets, threading, webbrowser, argparse
 from sensor import Sensor, demo, live
 
 
-def export(state):
-    out = io.StringIO(newline='')
-    writer = csv.writer(out)
-    writer.writerow(['mode','session_start_utc','id','utc','level','rule','source','destination','port','value'])
-    for row in state['rows']:
-        writer.writerow([state['mode'],state['started'],*row.values()])
-    return out.getvalue().encode('utf-8-sig')
+from reports import export, pdf, select
 
 
 def serve(sensor, mode):
@@ -19,26 +13,43 @@ def serve(sensor, mode):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self,*args):
             pass
+        def do_POST(self):
+            host = '127.0.0.1:'+str(self.server.server_port)
+            if self.headers.get('Host')!=host or self.headers.get('Origin')!='http://'+host:
+                return self.send_error(403)
+            if self.path not in (token+'report.csv',token+'report.pdf'):
+                return self.send_error(404)
+            try:
+                n = int(self.headers.get('Content-Length','0'))
+                if not 0<n<=32000 or self.headers.get_content_type()!='application/json':
+                    raise ValueError
+                state = select(dict(sensor.snapshot(),mode=mode),json.loads(self.rfile.read(n)))
+            except (ValueError,RecursionError):
+                return self.send_error(400)
+            fmt = self.path[-3:]
+            data = pdf(state) if fmt=='pdf' else export(state)
+            self.send_response(200)
+            self.send_header('Cache-Control','no-store')
+            self.send_header('Content-Type','application/pdf' if fmt=='pdf' else 'text/csv; charset=utf-8')
+            self.send_header('Content-Disposition',f'attachment; filename="NIDS-masked.{fmt}"')
+            self.send_header('Content-Length',str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
         def do_GET(self):
             if self.headers.get('Host') != '127.0.0.1:'+str(self.server.server_port):
                 return self.send_error(403)
-            if self.path not in (token,token+'state',token+'alerts.csv'):
+            if self.path not in (token,token+'state'):
                 return self.send_error(404)
             if self.path==token:
                 data,mime = page,'text/html'
             else:
                 state = dict(sensor.snapshot(),mode=mode)
-                if self.path.endswith('.csv'):
-                    data,mime = export(state),'text/csv'
-                else:
-                    data,mime = json.dumps(state).encode(),'application/json'
+                data,mime = json.dumps(state).encode(),'application/json'
             self.send_response(200)
             self.send_header('Content-Type',mime+'; charset=utf-8')
             self.send_header('Cache-Control','no-store')
             self.send_header('Referrer-Policy','no-referrer')
             self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'")
-            if mime=='text/csv':
-                self.send_header('Content-Disposition','attachment; filename="alerts.csv"')
             self.send_header('Content-Length',str(len(data)))
             self.end_headers()
             self.wfile.write(data)

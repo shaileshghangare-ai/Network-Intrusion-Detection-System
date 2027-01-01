@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-echo Network Intrusion Detection System  /  0.1
+echo Network Intrusion Detection System  /  0.2.0
 echo 1. Safe offline demo
 echo 2. Automated tests
 echo 3. Live monitoring - optional, authorized adapters only
@@ -13,7 +13,11 @@ if errorlevel 2 goto tests
 py -3 -B app.py
 goto done
 :tests
-py -3 -B -m unittest -v
+if exist ".venv\Scripts\python.exe" (
+  ".venv\Scripts\python.exe" -B -m unittest -v
+) else (
+  py -3 -B -m unittest -v
+)
 goto done
 :live
 if not exist ".venv\Scripts\python.exe" (
